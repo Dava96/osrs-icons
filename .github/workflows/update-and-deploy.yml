@@ -57,10 +57,10 @@ jobs:
             npm version patch --no-git-tag-version --ignore-scripts
           fi
 
-      - name: Update pull request
+      - name: Create pull request
         uses: peter-evans/create-pull-request@v6
         with:
-          branch: chore/update-icons
+          branch: chore/update-icons-${{ github.run_id }}-${{ github.run_attempt }}
           base: main
           delete-branch: true
           add-paths: |

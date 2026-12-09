@@ -131,7 +131,7 @@ jobs:
         if: steps.bump.outputs.changed == 'true'
         uses: peter-evans/create-pull-request@v6
         with:
-          branch: chore/npm-patch-release
+          branch: chore/npm-patch-release-${{ github.run_id }}-${{ github.run_attempt }}
           base: main
           delete-branch: true
           add-paths: |
