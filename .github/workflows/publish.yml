@@ -117,15 +117,40 @@ jobs:
         with:
           node-version-file: '.nvmrc'
 
-      - name: Bump patch version
+      - name: Check whether a version bump is needed
         id: bump
         env:
+          GH_TOKEN: ${{ github.token }}
           PUBLISHED_VERSION: ${{ needs.publish.outputs.version }}
         run: |
-          if [[ "$(node -p 'require("./package.json").version')" == "$PUBLISHED_VERSION" ]]; then
-            npm version patch --no-git-tag-version --ignore-scripts
-            echo "changed=true" >> "$GITHUB_OUTPUT"
+          set -euo pipefail
+
+          if [[ "$(node -p 'require("./package.json").version')" != "$PUBLISHED_VERSION" ]]; then
+            echo "The version on main has already changed."
+            exit 0
           fi
+
+          npm version patch --no-git-tag-version --ignore-scripts
+          NEXT_VERSION=$(node -p 'require("./package.json").version')
+          OPEN_RELEASE_PRS=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls?state=open&base=main&per_page=100" --jq '
+            .[] | select(
+              .user.login == "github-actions[bot]" and
+              .head.repo.full_name == .base.repo.full_name and
+              (.head.ref | startswith("chore/npm-patch-release-"))
+            ) | [.number, .head.sha] | @tsv')
+
+          while IFS=$'\t' read -r pr_number head_sha; do
+            [[ -n "$pr_number" ]] || continue
+            PR_VERSION=$(gh api -H 'Accept: application/vnd.github.raw+json' \
+              "repos/$GITHUB_REPOSITORY/contents/package.json?ref=$head_sha" |
+              node -p 'JSON.parse(require("fs").readFileSync(0, "utf8")).version')
+            if [[ "$PR_VERSION" == "$NEXT_VERSION" ]]; then
+              echo "Pull request #$pr_number already bumps the package to $NEXT_VERSION."
+              exit 0
+            fi
+          done <<< "$OPEN_RELEASE_PRS"
+
+          echo "changed=true" >> "$GITHUB_OUTPUT"
 
       - name: Create version bump pull request
         if: steps.bump.outputs.changed == 'true'
