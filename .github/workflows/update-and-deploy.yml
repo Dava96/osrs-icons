@@ -20,8 +20,11 @@ permissions:
 
 jobs:
   update-icons:
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
+    concurrency:
+      group: wiki-icon-update
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@v4
 
@@ -47,30 +50,28 @@ jobs:
       - name: Update Category Icons
         run: npm run update-category-icons
 
-      - name: Create Pull Request
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Prepare patch release for updated icons
         run: |
-          BRANCH="chore/update-icons-$(date +%Y-%m-%d)"
-
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git checkout -b "$BRANCH"
-          git add -A
-          git commit -m "chore: update osrs icons" || echo "No changes to commit"
-
-          if git diff --quiet HEAD origin/main; then
-            echo "No icon changes detected, skipping PR creation."
-            exit 0
+          if ! git diff --quiet -- src/generated; then
+            npm run build
+            npm version patch --no-git-tag-version --ignore-scripts
           fi
 
-          git push origin "$BRANCH"
-
-          gh pr create \
-            --title "chore: Weekly Icon Update ($(date +%Y-%m-%d))" \
-            --body "Automated icon update. Please review the changes and merge if correct." \
-            --base main \
-            --head "$BRANCH"
+      - name: Create pull request
+        uses: peter-evans/create-pull-request@v6
+        with:
+          branch: chore/update-icons-${{ github.run_id }}-${{ github.run_attempt }}
+          base: main
+          delete-branch: true
+          add-paths: |
+            src/generated
+            package.json
+            package-lock.json
+          commit-message: 'chore: update OSRS icons'
+          title: 'chore: update OSRS icons'
+          body: |
+            This PR updates the icons from the OSRS Wiki.
+            Review the generated changes before merging. Merging publishes the patch to npm.
 
   deploy-site:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
