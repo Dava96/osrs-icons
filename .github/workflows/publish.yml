@@ -87,13 +87,13 @@ jobs:
         if: steps.version.outputs.needs-bump != 'true'
         run: |
           PACKAGE=$(node -p 'const {name, version} = require("./package.json"); name + "@" + version')
-          for attempt in {1..12}; do
+          for attempt in {1..20}; do
             if TARBALL=$(npm view "$PACKAGE" dist.tarball --prefer-online --fetch-retries=0) &&
                [[ -n "$TARBALL" ]] && curl --head --fail --silent --show-error --max-time 15 "$TARBALL" > /dev/null; then
               echo "$PACKAGE is available from npm."
               exit 0
             fi
-            if [[ "$attempt" -lt 12 ]]; then
+            if [[ "$attempt" -lt 20 ]]; then
               sleep 30
             fi
           done
