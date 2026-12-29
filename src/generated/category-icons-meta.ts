@@ -1762,6 +1762,7 @@ export const categoryIconNames = [
   'sabreToothedKyattIcon',
   'sailing',
   'sailingBetaContentIcon',
+  'sailingIcon',
   'sailingWorldIcon',
   'sailorJakobIcon',
   'saluteEmoteIcon',
